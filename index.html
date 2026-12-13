@@ -1946,7 +1946,14 @@ function exportComps() {
   if (btn) { btn.disabled = false; btn.textContent = currentLang === 'es' ? '⬇ GENERAR' : '⬇ GENERATE'; }
 }
 
+function anaAvgs(rows) {
+  const avg = a => { const x = a.filter(v => typeof v === 'number' && v > 0); return x.length ? x.reduce((s, v) => s + v, 0) / x.length : null; };
+  const grp = (label, key) => { const sub = key ? rows.filter(r => r.tipo === key) : rows; return { label, n: sub.length, m2: avg(sub.map(r => r.m2)), price: avg(sub.map(r => r.price)), ppm: avg(sub.map(r => r.ppm)) }; };
+  return [grp('Reventas (oferta)', 'Oferta'), grp('En su edificio', 'Mismo edificio'), grp('Proyectos nuevos', 'Proyecto nuevo'), grp('TODOS los seleccionados', null)];
+}
+
 function anaExcel(base) {
+  const head_len = () => 6;
   if (typeof XLSX === 'undefined') throw new Error('Excel library not loaded — refresh the page.');
   const F = anaFacts(), R = ANA.last, i = F.i, S = F.S, v = F.v, rows = anaRows(), op = i.op;
   const BK = '1A1A1A', WH = 'FFFFFF', RD = 'CC0000', RDLT = 'FFF0F0', GY = 'F7F7F7', BD = 'D8D8D8', YL = 'FFF7D6';
@@ -1961,12 +1968,21 @@ function anaExcel(base) {
   const aoa = [head];
   aoa.push(['SU PROPIEDAD', F.prop, i.hood, i.m2, i.price || 'N/D', i.price ? Math.round(i.price / i.m2) : 'N/D', i.beds || '', i.baths || '', i.park || '', '', '', '', i.client ? 'Cliente: ' + i.client : 'Cliente', '', '']);
   rows.forEach(r => aoa.push([r.tipo, r.name, r.hood, r.m2 || '', r.price || '', r.ppm, r.beds, r.baths, r.park, r.pub, r.dom, r.seen, r.src, r.link ? 'ver' : '', r.match]));
+  const dFirst = 3, dLast = 2 + rows.length, AV = anaAvgs(rows);
+  aoa.push([]);
+  const sumStart = aoa.length;
+  aoa.push(['PROMEDIOS (comparables seleccionados)', '', '', 'm² prom.', op === 'rent' ? 'Alquiler prom. US$' : 'Precio prom. US$', 'US$/m² prom.']);
+  AV.forEach(g => aoa.push([g.label + ' — ' + g.n, '', '', g.m2 ? Math.round(g.m2) : 'N/D', g.price ? Math.round(g.price) : 'N/D', g.ppm ? Math.round(g.ppm) : 'N/D']));
+  const resale = AV[0];
+  const pct = (a, b) => (a && b) ? (a / b - 1) : 'N/D';
+  aoa.push(['SU PROPIEDAD vs promedio de reventas', '', '', i.m2 && resale.m2 ? i.m2 / resale.m2 - 1 : 'N/D', pct(i.price, resale.price), pct(i.price ? i.price / i.m2 : 0, resale.ppm)]);
+  const sumEnd = aoa.length - 1;
   aoa.push([]); aoa.push(['* "Días en mercado" solo cuando existe fecha de publicación real; "Visto en ReVa" = días desde que ReVa detectó la propiedad (el seguimiento comenzó el 4-jun-2026).']);
   const ws = XLSX.utils.aoa_to_sheet(aoa);
   ws['!cols'] = [{ wch: 16 }, { wch: 56 }, { wch: 18 }, { wch: 7 }, { wch: 16 }, { wch: 9 }, { wch: 6 }, { wch: 7 }, { wch: 7 }, { wch: 12 }, { wch: 14 }, { wch: 14 }, { wch: 20 }, { wch: 8 }, { wch: 10 }];
   ws['!freeze'] = { xSplit: 0, ySplit: 1 }; ws['!views'] = [{ state: 'frozen', ySplit: 1 }];
   for (let c = 0; c < head.length; c++) { const x = ws[enc(0, c)]; if (x) x.s = { font: font(WH, 10, true), fill: fill(RD), alignment: { horizontal: 'center', vertical: 'center', wrapText: true }, border: bord(RD) }; }
-  for (let r = 1; r < aoa.length - 2; r++) {
+  for (let r = 1; r < sumStart - 1; r++) {
     const isClient = r === 1, bg = isClient ? YL : (r % 2 ? 'FFFFFF' : GY);
     for (let c = 0; c < head.length; c++) {
       let x = ws[enc(r, c)]; if (!x) { ws[enc(r, c)] = { v: '', t: 's' }; x = ws[enc(r, c)]; }
@@ -1977,6 +1993,27 @@ function anaExcel(base) {
     const row = rows[r - 2];
     if (!isClient && row && row.link) { const lc = ws[enc(r, 13)]; if (lc) { lc.l = { Target: row.link }; lc.s.font = font('0563C1', 10, false, true); } }
   }
+  // averages block: live Excel formulas (AVERAGEIF on the "Tipo" column) with cached values
+  const rng = c => c + '$' + dFirst + ':' + c + '$' + dLast;
+  const keys = ['Oferta', 'Mismo edificio', 'Proyecto nuevo'];
+  for (let k = 0; k < 4; k++) {
+    const r = sumStart + 1 + k;
+    [['D', 3, 'm2'], ['E', 4, 'price'], ['F', 5, 'ppm']].forEach(([col, c, f]) => {
+      const val = AV[k][f];
+      if (!val || !rows.length) return;
+      const formula = k < 3 ? 'IFERROR(AVERAGEIF(' + rng('A') + ',"' + keys[k] + '",' + rng(col) + '),"N/D")' : 'IFERROR(AVERAGE(' + rng(col) + '),"N/D")';
+      ws[enc(r, c)] = { t: 'n', v: Math.round(val), f: formula };
+    });
+  }
+  for (let r = sumStart; r <= sumEnd; r++) {
+    const head = r === sumStart, last = r === sumEnd;
+    for (let c = 0; c < head_len(); c++) {
+      let x = ws[enc(r, c)]; if (!x) { ws[enc(r, c)] = { v: '', t: 's' }; x = ws[enc(r, c)]; }
+      x.s = { font: font(head ? WH : RD, 10, true), fill: fill(head ? RD : RDLT), alignment: { horizontal: c === 0 ? 'left' : 'center', vertical: 'center' }, border: bord(BD) };
+      if (c >= 3 && c <= 5 && !head) x.z = last ? '+0.0%;-0.0%;0.0%' : (c === 3 ? '#,##0' : '$#,##0');
+    }
+  }
+  ws['!merges'] = (ws['!merges'] || []).concat(Array.from({ length: sumEnd - sumStart + 1 }, (_, k) => ({ s: { r: sumStart + k, c: 0 }, e: { r: sumStart + k, c: 2 } })));
   const noteC = ws[enc(aoa.length - 1, 0)]; if (noteC) noteC.s = { font: { name: 'Arial', sz: 8, italic: true, color: { rgb: '888888' } } };
   XLSX.utils.book_append_sheet(wb, ws, 'Comparables');
 
@@ -1987,6 +2024,7 @@ function anaExcel(base) {
     ['EL MERCADO EN NÚMEROS'],
     ['Oferta promedio / m²', S.ppmMean ? Math.round(S.ppmMean) : 'N/D', 'media recortada de los ' + (v ? v.n : 0) + ' comparables más cercanos. Todo el barrio (' + S.inventory + ' ofertas): media $' + (S.ppmMeanAll ? Math.round(S.ppmMeanAll) : 'N/D') + ', mediana $' + (S.ppmMedian ? Math.round(S.ppmMedian) : 'N/D')],
     ['Cierre comparable / m²', 'N/D', 'ReVa solo registra precios de oferta; no hay precios de cierre verificables'],
+    ['Precio promedio (reventas seleccionadas)', AV[0].price ? Math.round(AV[0].price) : 'N/D', AV[0].n + ' reventas seleccionadas; US$/m² promedio: ' + (AV[0].ppm ? '$' + Math.round(AV[0].ppm) : 'N/D')],
     ['Inventario activo', S.inventory, 'unidades comparables' + (S.bldInventory ? '; ' + S.bldInventory + ' en su edificio' : '') + '; ' + S.newInventory + ' proyectos nuevos aparte'],
     ['Días en mercado', S.domMedian != null ? S.domMedian : 'N/D', 'mediana; ' + S.domN + ' de ' + S.domOf + ' comparables con fecha de publicación real'],
     [],
@@ -2002,14 +2040,14 @@ function anaExcel(base) {
   ];
   const ws2 = XLSX.utils.aoa_to_sheet(sum);
   ws2['!cols'] = [{ wch: 36 }, { wch: 22 }, { wch: 90 }];
-  [0, 3, 7, 13, 21].forEach(r => { const x = ws2[enc(r, 0)]; if (x) x.s = { font: font(r === 0 ? WH : RD, r === 0 ? 14 : 10, true), fill: r === 0 ? fill(BK) : undefined }; });
+  [0, 3, 7, 14, 22].forEach(r => { const x = ws2[enc(r, 0)]; if (x) x.s = { font: font(r === 0 ? WH : RD, r === 0 ? 14 : 10, true), fill: r === 0 ? fill(BK) : undefined }; });
   for (let r = 8; r < sum.length; r++) { const b = ws2[enc(r, 1)]; if (b && typeof b.v === 'number') { b.z = b.v > 5000 ? '$#,##0' : '#,##0'; b.s = { font: font(BK, 10, true) }; } }
   XLSX.utils.book_append_sheet(wb, ws2, 'Resumen');
 
   // Sheet 3 — Plantilla: key/value pairs named like the Property Intelligence template
   const t = [['Campo (plantilla)', 'Valor'],
     ['Preparado para', i.client || 'N/D'], ['Fecha', F.date], ['Su propiedad', F.prop], ['Atributos diferenciales', i.attrs || 'N/D'],
-    ['Oferta promedio / m²', S.ppmMean ? Math.round(S.ppmMean) : 'N/D'], ['Cierre comparable / m²', 'N/D'], ['Inventario activo (unidades)', S.inventory],
+    ['Oferta promedio / m²', S.ppmMean ? Math.round(S.ppmMean) : 'N/D'], ['Cierre comparable / m²', 'N/D'], ['Precio promedio de las reventas seleccionadas', AV[0].price ? Math.round(AV[0].price) : 'N/D'], ['Precio promedio / m² de las reventas seleccionadas', AV[0].ppm ? Math.round(AV[0].ppm) : 'N/D'], ['Inventario activo (unidades)', S.inventory],
     ['Días en mercado', S.domMedian != null ? S.domMedian : 'N/D'],
     ['Rango estimado de valor comercial', v ? v.lo + ' – ' + v.hi : 'N/D'], ['Venta acelerada', v ? v.fast : 'N/D'], ['Estratégico', v ? v.strat : 'N/D'], ['Aspiracional', v ? v.asp : 'N/D'],
     ['Precio de lanzamiento recomendado', v ? v.launch : 'N/D'], ['Precio actual del cliente', i.price || 'N/D'],
@@ -2065,6 +2103,14 @@ function anaPdf(base) {
     didParseCell: d => { if (d.section === 'body' && d.row.index === 0) { d.cell.styles.fillColor = [255, 247, 214]; d.cell.styles.fontStyle = 'bold'; } },
     didDrawCell: d => { if (d.section === 'body' && d.column.index === 1 && links[d.row.index]) doc.link(d.cell.x, d.cell.y, d.cell.width, d.cell.height, { url: links[d.row.index] }); },
     didDrawPage: () => { const n = doc.internal.getNumberOfPages(); doc.setFontSize(7.5); doc.setTextColor(140); doc.text('THE AGENCY PANAMÁ / CONFIDENCIAL — uso interno', M, doc.internal.pageSize.getHeight() - 22); doc.text('Página ' + n, W - M, doc.internal.pageSize.getHeight() - 22, { align: 'right' }); } });
+  const AVp = anaAvgs(rows), rs = AVp[0];
+  const avBody = AVp.map(g => [g.label + ' (' + g.n + ')', g.m2 ? String(Math.round(g.m2)) : 'N/D', g.price ? anaMoney(g.price) : 'N/D', g.ppm ? '$' + Math.round(g.ppm).toLocaleString('en-US') : 'N/D']);
+  const dp = (a, b) => (a && b) ? ((a / b - 1) * 100 >= 0 ? '+' : '') + ((a / b - 1) * 100).toFixed(0) + '%' : 'N/D';
+  avBody.push(['SU PROPIEDAD vs reventas', dp(i.m2, rs.m2), dp(i.price, rs.price), dp(i.price ? i.price / i.m2 : 0, rs.ppm)]);
+  doc.autoTable({ startY: doc.lastAutoTable.finalY + 10, margin: { left: M, right: M }, styles: { fontSize: 8, cellPadding: 3 }, headStyles: { fillColor: [60, 60, 60], textColor: 255 },
+    head: [['Promedios (comparables seleccionados)', 'm2 prom.', op === 'rent' ? 'Alquiler prom.' : 'Precio prom.', 'US$/m2 prom.']], body: avBody,
+    columnStyles: { 1: { halign: 'right' }, 2: { halign: 'right' }, 3: { halign: 'right' } },
+    didParseCell: d => { if (d.section === 'body' && d.row.index >= 3) { d.cell.styles.fontStyle = 'bold'; d.cell.styles.textColor = RED; } } });
   doc.setFontSize(7.5); doc.setTextColor(120);
   doc.text('* Dias: fecha de publicacion real; "N+*" = dias desde que ReVa vio la propiedad (seguimiento desde 4-jun-2026). Cierre: N/D.', M, doc.lastAutoTable.finalY + 14);
   doc.save(base + '.pdf');
