@@ -395,6 +395,8 @@ body{font-family:var(--font-sans);background:var(--cream);color:var(--text);min-
 }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
 </head>
 <body>
 
@@ -626,7 +628,7 @@ body{font-family:var(--font-sans);background:var(--cream);color:var(--text);min-
         <div class="ana-form">
           <div class="fg2">
             <label data-en="NEIGHBORHOOD" data-es="BARRIO">NEIGHBORHOOD</label>
-            <select id="aNhood"><option value="" data-en="Select..." data-es="Seleccionar...">Select...</option></select>
+            <select id="aNhood" onchange="anaRefreshBuildingList()"><option value="" data-en="Select..." data-es="Seleccionar...">Select...</option></select>
           </div>
           <div class="fg2">
             <label data-en="SIZE (m²)" data-es="TAMAÑO (m²)">SIZE (m²)</label>
@@ -636,7 +638,7 @@ body{font-family:var(--font-sans);background:var(--cream);color:var(--text);min-
             <label data-en="PROPERTY TYPE" data-es="TIPO">PROPERTY TYPE</label>
             <select id="aPropType">
               <option value="" data-en="All types" data-es="Todos">All types</option>
-              <option value="apartment" data-en="Apartment" data-es="Apartamento">Apartment</option>
+              <option value="apartment" selected data-en="Apartment" data-es="Apartamento">Apartment</option>
               <option value="house" data-en="House / Villa" data-es="Casa / Villa">House / Villa</option>
               <option value="land" data-en="Lot / Land" data-es="Lote / Terreno">Lot / Land</option>
               <option value="commercial" data-en="Commercial" data-es="Comercial">Commercial</option>
@@ -661,7 +663,7 @@ body{font-family:var(--font-sans);background:var(--cream);color:var(--text);min-
             </select>
           </div>
           <div class="fg2">
-            <label data-en="YOUR ASKING PRICE ($)" data-es="TU PRECIO PEDIDO ($)">YOUR ASKING PRICE ($)</label>
+            <label data-en="CLIENT ASKING PRICE ($) — optional" data-es="PRECIO PEDIDO POR EL CLIENTE ($) — opcional">CLIENT ASKING PRICE ($) — optional</label>
             <input type="number" id="aPrice" placeholder="350000">
           </div>
           <div class="fg2">
@@ -671,6 +673,27 @@ body{font-family:var(--font-sans);background:var(--cream);color:var(--text);min-
               <option value="rent" data-en="For Rent" data-es="En Alquiler">For Rent</option>
             </select>
           </div>
+          <div class="fg2">
+            <label data-en="BUILDING / PH (optional)" data-es="EDIFICIO / PH (opcional)">BUILDING / PH (optional)</label>
+            <input type="text" id="aBuilding" list="aBldList" placeholder="PH Regalia, Torres de Toscana…" autocomplete="off">
+            <datalist id="aBldList"></datalist>
+          </div>
+          <div class="fg2">
+            <label data-en="CLIENT / REFERENCE (optional)" data-es="CLIENTE / REFERENCIA (opcional)">CLIENT / REFERENCE (optional)</label>
+            <input type="text" id="aClient" placeholder="Nombre del cliente" autocomplete="off">
+          </div>
+          <div class="fg2">
+            <label data-en="PARKING SPOTS" data-es="ESTACIONAMIENTOS">PARKING SPOTS</label>
+            <select id="aPark"><option value="">—</option><option value="1">1</option><option value="2">2</option><option value="3">3+</option></select>
+          </div>
+          <div class="fg2">
+            <label data-en="CONDITION" data-es="CONDICIÓN">CONDITION</label>
+            <select id="aCond"><option value="">—</option><option>Nuevo / a estrenar</option><option>Excelente estado</option><option>Buen estado</option><option>Requiere remodelación</option></select>
+          </div>
+          <div class="fg2" style="grid-column:1/-1">
+            <label data-en="DIFFERENTIATING ATTRIBUTES (views, floor, terrace, renovations…)" data-es="ATRIBUTOS DIFERENCIALES (vistas, piso, terraza, remodelaciones…)">DIFFERENTIATING ATTRIBUTES (views, floor, terrace, renovations…)</label>
+            <input type="text" id="aAttrs" placeholder="Vista al mar, piso 18, terraza, cocina remodelada…" autocomplete="off">
+          </div>
           <div class="fg2" style="display:flex;gap:8px;align-items:flex-end">
             <button class="btn-ana" style="flex:1" onclick="runAnalysis()" data-en="ANALYZE →" data-es="ANALIZAR →">ANALYZE →</button>
             <button class="btn-share" onclick="shareAnalysis()" title="Copy shareable link" data-en="🔗" data-es="🔗">🔗</button>
@@ -679,15 +702,6 @@ body{font-family:var(--font-sans);background:var(--cream);color:var(--text);min-
         </div>
         <div class="ana-result" id="anaResult">
           <div class="verdict" id="verdict"></div>
-          <div class="gauge-box">
-            <div style="font-size:9.5px;text-transform:uppercase;letter-spacing:1.5px;color:var(--text-muted);" data-en="Price positioning vs. market" data-es="Posición vs. mercado">Price positioning vs. market</div>
-            <div class="gauge-bar"><div class="gauge-pin" id="gaugePin"></div></div>
-            <div class="gauge-lbls">
-              <span data-en="Below market" data-es="Por debajo">Below market</span>
-              <span data-en="At market" data-es="En mercado">At market</span>
-              <span data-en="Above market" data-es="Por encima">Above market</span>
-            </div>
-          </div>
           <div class="range-grid" id="rangeGrid"></div>
           <div class="comp-bar" id="compBar" style="display:none;">
             <div class="comp-bar-left">
@@ -698,9 +712,14 @@ body{font-family:var(--font-sans);background:var(--cream);color:var(--text);min-
               <span class="comp-sel-count" id="compSelCount">0 selected</span>
             </div>
           </div>
-          <div class="comp-grid" id="compGrid"></div>
-          <div id="compExportBar" style="display:none;margin-top:14px;text-align:center;">
-            <button class="btn-comp-export" id="compExportBtn" onclick="exportComps()" style="padding:11px 28px;font-size:11px;letter-spacing:2px;">⬇ EXPORT SELECTED TO EXCEL</button>
+          <div class="comp-grid" id="compGrid" style="display:none"></div>
+          <div id="compSections"></div>
+          <div id="compExportBar" style="display:none;margin-top:18px;text-align:center;">
+            <div style="display:flex;gap:18px;justify-content:center;align-items:center;margin-bottom:10px;font-family:var(--font-sans);font-size:13px;flex-wrap:wrap">
+              <label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" id="expXlsx" checked style="width:18px;height:18px;accent-color:var(--red)"> Excel</label>
+              <label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" id="expPdf" checked style="width:18px;height:18px;accent-color:var(--red)"> PDF</label>
+            </div>
+            <button class="btn-comp-export" id="compExportBtn" onclick="exportComps()" style="padding:12px 30px;font-size:11px;letter-spacing:2px;" data-en="⬇ GENERATE" data-es="⬇ GENERAR">⬇ GENERATE</button>
           </div>
         </div>
       </div>
@@ -1536,8 +1555,10 @@ function resetFilters() {
 }
 
 function resetAnalysis() {
-  ['aNhood','aBeds','aBaths','aPropType','aOp'].forEach(id => { const el = document.getElementById(id); if (el) el.value = el.tagName === 'SELECT' ? '' : ''; });
-  ['aM2','aPrice'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+  ['aNhood','aBeds','aBaths','aOp','aPark','aCond'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+  const pt = document.getElementById('aPropType'); if (pt) pt.value = 'apartment';
+  ['aM2','aPrice','aBuilding','aClient','aAttrs'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+  ANA.last = null; ANA.items = []; ANA.sel = new Set();
   const r = document.getElementById('anaResult'); if (r) r.style.display = 'none';
   if (history.replaceState) history.replaceState(null, '', window.location.pathname + window.location.search);
 }
@@ -1552,6 +1573,7 @@ function shareAnalysis() {
     bt: document.getElementById('aBaths')?.value    || '',
     p:  document.getElementById('aPrice')?.value    || '',
     op: document.getElementById('aOp')?.value       || 'sale',
+    b:  document.getElementById('aBuilding')?.value || '',
   };
   const hash = Object.entries(params)
     .filter(([,v]) => v)
@@ -1586,157 +1608,297 @@ function loadAnalysisFromHash() {
     if (k && v) params[k] = decodeURIComponent(v);
   });
   setTab('analysis');
-  const map = { n:'aNhood', m:'aM2', t:'aPropType', bd:'aBeds', bt:'aBaths', p:'aPrice', op:'aOp' };
+  const map = { n:'aNhood', m:'aM2', t:'aPropType', bd:'aBeds', bt:'aBaths', p:'aPrice', op:'aOp', b:'aBuilding' };
   Object.entries(params).forEach(([k,v]) => {
     const el = document.getElementById(map[k]);
     if (el) el.value = v;
   });
-  if (params.n && params.m && params.p) setTimeout(runAnalysis, 200);
+  anaRefreshBuildingList();
+  if (params.n && params.m) setTimeout(runAnalysis, 200);
 }
 
-// ── PRICE ANALYSIS ────────────────────────────────────
-function runAnalysis() {
-  const neighborhood = document.getElementById('aNhood')?.value;
-  const m2           = parseFloat(document.getElementById('aM2')?.value) || 0;
-  const beds         = document.getElementById('aBeds')?.value || '';
-  const baths        = document.getElementById('aBaths')?.value || '';
-  const propType     = document.getElementById('aPropType')?.value || '';
-  const operation    = document.getElementById('aOp')?.value || 'sale';
-  const userPrice    = parseFloat(document.getElementById('aPrice')?.value) || 0;
+// ── PRICE ANALYSIS v2 — "Property Review" (internal) ──────────────────────────
+// Tight, similarity-ranked comparables (resale / same building / new projects apart), a price RANGE with
+// three scenarios (percentiles of the comparables' $/m²), real publication dates when known, and
+// Excel + PDF exports laid out for the "Property Intelligence" template.
+const ANA = { last: null, items: [], sel: new Set() };
+const ANA_PRESELECT = 15;           // resale comparables ticked by default (closest first)
+const ANA_PRESELECT_BLD = 5;        // + same-building comparables
+const ANA_PRESELECT_NEW = 5;        // + new projects (shown separately)
 
-  if (!neighborhood || !m2 || !userPrice) { alert('Please fill in Neighborhood, Size and Asking Price.'); return; }
+const anaNorm = s => (s || '').toString().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
+  .replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
+const anaEsc = s => (s == null ? '' : String(s)).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const ANA_NEW_RX = /\bdesde\s*(us)?\$\s*\d|\bfrom\s*\$\s*\d|starting (at|from)|a partir de\s*\$|pre[- ]?(venta|construcci|sale|selling|launch)|preventa|en planos|sobre planos|off[- ]?plan|new (development|project|construction|building)|nuevo proyecto|proyecto nuevo|a estrenar|brand[- ]new|under construction|en construcci[oó]n|\bentrega\b[^.]{0,30}20(2[6-9]|3\d)|delivery[^.]{0,20}20(2[6-9]|3\d)/i;
+const ANA_BLD_STOP = new Set(['ph', 'p', 'h', 'torre', 'tower', 'edificio', 'residencial', 'residences', 'residence', 'el', 'la', 'los', 'las', 'de', 'del', 'the']);
 
-  const bedsMatch = (l, bv) => {
-    if (!bv) return true;
-    const b = parseInt(l.bedrooms) || 0;
-    if (bv === '5') return b >= 5;
-    return b === parseInt(bv);
+function anaIsNew(l) {
+  if (l._new === undefined) {
+    const txt = [l.name, l.building].filter(Boolean).join(' ');
+    l._new = ANA_NEW_RX.test(txt) || !!(l.year_built && l.year_built >= 2026);
+  }
+  return l._new;
+}
+const ANA_BLD_SOURCES = new Set(['THE_AGENCY', 'PUNTAPAC', 'EV', 'PANEQ']);
+const anaBldText = l => [l.name, l.address, ANA_BLD_SOURCES.has(l.source) ? l.building : ''].filter(Boolean).join(' ');
+const anaPrice = (l, op) => op === 'rent' ? l.price_rent : l.price_sale;
+const anaM2 = l => parseFloat(l.const_m2) || 0;
+const anaPpm = (l, op) => { const p = anaPrice(l, op), m = anaM2(l); return (p && m) ? p / m : 0; };
+function anaDays(iso) {
+  if (!iso) return null;
+  const t = Date.parse(iso);
+  return isNaN(t) ? null : Math.max(0, Math.floor((Date.now() - t) / 86400000));
+}
+function anaPctl(sorted, q) {
+  if (!sorted.length) return null;
+  const i = (sorted.length - 1) * q, lo = Math.floor(i), hi = Math.ceil(i);
+  return sorted[lo] + (sorted[hi] - sorted[lo]) * (i - lo);
+}
+function anaTrimMean(arr) {
+  if (!arr.length) return null;
+  const a = [...arr].sort((x, y) => x - y), k = Math.floor(a.length * 0.1), t = a.slice(k, a.length - k);
+  return t.reduce((s, v) => s + v, 0) / t.length;
+}
+function anaRound(n, op) {
+  const step = op === 'rent' ? (n >= 1500 ? 50 : 25) : (n >= 500000 ? 10000 : n >= 100000 ? 5000 : 1000);
+  return Math.round(n / step) * step;
+}
+const anaMoney = n => (n == null || isNaN(n)) ? 'N/D' : 'US$ ' + Math.round(n).toLocaleString('en-US');
+
+function anaBldTokens(q) { return anaNorm(q).split(' ').filter(w => w.length > 1 && !ANA_BLD_STOP.has(w)); }
+function anaBldMatch(l, toks) {
+  if (!toks.length) return false;
+  const hay = ' ' + anaNorm(anaBldText(l)) + ' ';
+  return toks.every(t => hay.includes(' ' + t));
+}
+
+function anaReadInput() {
+  const v = id => document.getElementById(id)?.value || '';
+  return {
+    client: v('aClient').trim(), hood: v('aNhood'), bld: v('aBuilding').trim(), type: v('aPropType'),
+    m2: parseFloat(v('aM2')) || 0, beds: v('aBeds'), baths: v('aBaths'), park: parseInt(v('aPark')) || 0,
+    cond: v('aCond'), attrs: v('aAttrs').trim(), price: parseFloat(v('aPrice')) || 0, op: v('aOp') || 'sale',
   };
-  const bathsMatch = (l, bv) => {
-    if (!bv) return true;
-    const b = parseFloat(l.bathrooms) || 0;
-    if (bv === '4') return b >= 4;
-    return Math.abs(b - parseFloat(bv)) < 0.3;
-  };
-  const typeMatch = (l, tv) => !tv || (l.type && l.type.toLowerCase() === tv.toLowerCase());
+}
 
-  const baseFilter = l => {
-    if (l._isDupe) return false;
-    if (!l.operation || !l.operation.includes(operation)) return false;
-    const p = operation === 'rent' ? l.price_rent : l.price_sale;
-    if (!p) return false;
-    const size = parseFloat(l.const_m2) || 0; if (!size) return false;
-    if (!bedsMatch(l, beds)) return false;
-    if (!bathsMatch(l, baths)) return false;
-    if (!typeMatch(l, propType)) return false;
+// Candidate listings that can be compared at all (sanity filters, no duplicates).
+function anaBasePool(inp) {
+  const op = inp.op;
+  return ALL_DATA.filter(l => {
+    if (l.duplicate || l._isDupe) return false;
+    if (!l.operation || !l.operation.includes(op)) return false;
+    const p = anaPrice(l, op), m = anaM2(l);
+    if (!p || m < 15) return false;
+    if (inp.type && l.type !== inp.type) return false;
+    const ppm = p / m;
+    if (op === 'sale' ? (ppm < 300 || ppm > 20000) : (ppm < 3 || ppm > 150)) return false;
     return true;
-  };
-
-  let comparables = [], expandScope = '';
-  anaOperation = operation;
-
-  // Attempt 1: same neighborhood, ±40% size
-  comparables = ALL_DATA.filter(l => {
-    const size = parseFloat(l.const_m2) || 0;
-    return baseFilter(l) && l.neighborhood === neighborhood && size >= m2 * 0.6 && size <= m2 * 1.4;
   });
-
-  // Attempt 2: expand to district, ±50% size
-  if (comparables.length < 3) {
-    const districts = [...new Set(ALL_DATA.filter(l => l.neighborhood === neighborhood).map(l => l.district).filter(Boolean))];
-    comparables = ALL_DATA.filter(l => {
-      const size = parseFloat(l.const_m2) || 0;
-      return baseFilter(l) && districts.includes(l.district) && size >= m2 * 0.5 && size <= m2 * 1.5;
-    });
-    if (comparables.length >= 3) expandScope = districts.join(', ') || 'district';
-  }
-
-  // Attempt 3: district + any bedrooms/bathrooms
-  if (comparables.length < 3) {
-    const districts = [...new Set(ALL_DATA.filter(l => l.neighborhood === neighborhood).map(l => l.district).filter(Boolean))];
-    comparables = ALL_DATA.filter(l => {
-      if (l._isDupe) return false;
-      if (!l.operation || !l.operation.includes(operation)) return false;
-      const p = operation === 'rent' ? l.price_rent : l.price_sale; if (!p) return false;
-      const size = parseFloat(l.const_m2) || 0; if (!size) return false;
-      if (!typeMatch(l, propType)) return false;
-      return districts.includes(l.district) && size >= m2 * 0.5 && size <= m2 * 1.5;
-    });
-    if (comparables.length >= 3) expandScope = (districts.join(', ') || '') + ' · any bedrooms';
-  }
-
-  const prices = comparables.map(l => operation === 'rent' ? l.price_rent : l.price_sale).filter(Boolean);
-  if (!prices.length) { alert('Not enough comparable data for this area. Try removing some filters.'); return; }
-
-  const avgPrice = Math.round(prices.reduce((a, b) => a + b, 0) / prices.length);
-  const minPrice = prices.reduce((m, v) => v < m ? v : m, Infinity), maxPrice = prices.reduce((m, v) => v > m ? v : m, -Infinity);
-  const ratio    = userPrice / avgPrice;
-  // Position pin based on ratio vs average (not vs outlier-distorted min/max range)
-  // ratio 0.70 → 5%  |  1.00 → 50%  |  1.30 → 95%
-  const pinPos   = Math.max(3, Math.min(97, ((ratio - 0.70) / 0.60) * 90 + 5));
-
-  let icon, color, title, summary;
-  if (ratio < 0.85)       { icon='🟢'; color='#16a34a'; title='Below Market Price';    summary=`Your price is ${Math.round((1-ratio)*100)}% below average. Very competitive.`; }
-  else if (ratio <= 1.10) { icon='🟡'; color='#d97706'; title='At Market Rate';         summary='Your price is within 10% of the market average.'; }
-  else if (ratio <= 1.25) { icon='🟠'; color='#ea580c'; title='Slightly Above Market'; summary=`Your price is ${Math.round((ratio-1)*100)}% above average.`; }
-  else                    { icon='🔴'; color='#dc2626'; title='Above Market Price';     summary=`Your price is ${Math.round((ratio-1)*100)}% above average. May be hard to sell.`; }
-  if (expandScope) summary += ` (Expanded to: ${expandScope})`;
-
-  const resultEl = document.getElementById('anaResult');
-  if (!resultEl) return;
-  resultEl.style.display = 'block';
-
-  document.getElementById('verdict').innerHTML = `
-    <div style="font-size:32px;margin-bottom:8px">${icon}</div>
-    <div style="font-family:var(--font-serif);font-size:20px;font-weight:600;color:${color};margin-bottom:6px">${title}</div>
-    <div style="font-size:13px;color:var(--text-muted);line-height:1.6">${summary}</div>`;
-
-  document.getElementById('gaugePin').style.left = pinPos + '%';
-
-  document.getElementById('rangeGrid').innerHTML = `
-    <div class="range-box"><div class="rv">${fmtFull(avgPrice)}</div><div class="rl">AVG PRICE</div></div>
-    <div class="range-box"><div class="rv">${fmtFull(minPrice)}</div><div class="rl">MIN PRICE</div></div>
-    <div class="range-box"><div class="rv">${fmtFull(maxPrice)}</div><div class="rl">MAX PRICE</div></div>
-    <div class="range-box"><div class="rv">${comparables.length}</div><div class="rl">COMPARABLES</div></div>`;
-
-  anaComparables = comparables;
-  const compLabel = document.getElementById('compSecLbl');
-  if (compLabel) compLabel.textContent = `COMPARABLE LISTINGS (${comparables.length})`;
-
-  // Render selection bar
-  const compBar = document.getElementById('compBar');
-  if (compBar) {
-    compBar.style.display = 'flex';
-    document.getElementById('compSelCount').textContent = '0 selected';
-  }
-  const compExportBar = document.getElementById('compExportBar');
-  if (compExportBar) compExportBar.style.display = 'none';
-
-  document.getElementById('compGrid').innerHTML = comparables.map((l, idx) => {
-    const compPrice = operation === 'rent' ? l.price_rent : l.price_sale;
-    const compSrc   = SOURCES[l.source] || { bg:'#eee', text:'#444', label: l.source };
-    const specs = [
-      l.bedrooms  ? l.bedrooms + ' bd'                          : null,
-      l.bathrooms ? l.bathrooms + ' ba'                         : null,
-      l.const_m2  ? Math.round(parseFloat(l.const_m2)) + ' m²' : null,
-      l.parking   ? '🅿 ' + l.parking                          : null,
-      l.neighborhood
-    ].filter(Boolean).join(' · ');
-    return `<div class="comp-card" data-idx="${idx}" onclick="toggleCompCard(this,event,${idx},'${(l.link||'').replace(/'/g,"\\'")}')">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px">
-        <div style="display:flex;align-items:center;gap:6px">
-          <input type="checkbox" class="comp-checkbox" onclick="event.stopPropagation()" onchange="this.closest('.comp-card').classList.toggle('selected',this.checked);onCompCheck()">
-          <span class="sbadge" style="background:${compSrc.bg};color:${compSrc.text}">${compSrc.label}</span>
-        </div>
-        <strong style="font-family:var(--font-serif);font-size:14px">${fmtFull(compPrice)}</strong>
-      </div>
-      <div style="font-size:11.5px;font-weight:500">${l.name || l.building || l.address || '—'}</div>
-      <div style="font-size:10px;color:var(--text-muted);margin-top:3px">${specs}</div>
-    </div>`;
-  }).join('');
 }
 
-// ── COMPARABLE SELECTION & EXPORT ────────────────────
+function anaScore(l, inp, bt) {
+  let s = 0;
+  const m = anaM2(l), d = Math.abs(m - inp.m2) / inp.m2;
+  s += 40 * Math.max(0, 1 - d / 0.4);
+  if (inp.beds) {
+    const b = parseInt(l.bedrooms) || 0, want = parseInt(inp.beds);
+    const diff = inp.beds === '5' ? (b >= 5 ? 0 : 1) : Math.abs(b - want);
+    s += diff === 0 ? 20 : diff === 1 ? 8 : -10;
+  }
+  if (inp.baths) {
+    const b = parseFloat(l.bathrooms) || 0;
+    if (Math.abs(b - parseFloat(inp.baths)) < 0.6) s += 6;
+  }
+  if (inp.park && parseInt(l.parking) === inp.park) s += 4;
+  if (bt.length && anaBldMatch(l, bt)) s += d <= 0.4 ? 35 : 15;   // same building; much bigger/smaller unit counts less
+  if (l.neighborhood === inp.hood) s += 15;
+  const dom = anaDays(l.published);
+  if (dom != null && dom <= 120) s += 5;
+  return s;
+}
+
+function anaBuild(inp) {
+  const bt = anaBldTokens(inp.bld);
+  const pool = anaBasePool(inp);
+  const stage = (band, bedMode) => pool.filter(l => {
+    const inBld = bt.length > 0 && anaBldMatch(l, bt);
+    if (l.neighborhood !== inp.hood && !inBld) return false;
+    const m = anaM2(l);
+    if (inBld ? (m < inp.m2 * 0.4 || m > inp.m2 * 2.6) : (m < inp.m2 * (1 - band) || m > inp.m2 * (1 + band))) return false;
+    if (inp.beds && bedMode !== 'any') {
+      const b = parseInt(l.bedrooms) || 0, want = parseInt(inp.beds);
+      const tol = inBld ? 1 : (bedMode === 'exact' ? 0 : 1);          // same-building units: ±1 bedroom whatever the stage
+      if (inp.beds === '5' ? b < 5 : Math.abs(b - want) > tol) return false;
+    }
+    return true;
+  });
+  const stages = [
+    [0.30, 'exact', ''], [0.40, 'near', 'dormitorios ±1, tamaño ±40%'], [0.55, 'any', 'cualquier nº de dormitorios, tamaño ±55%'],
+  ];
+  let found = [], scope = '';
+  for (const [band, bedMode, note] of stages) {
+    found = stage(band, bedMode); scope = note;
+    if (found.filter(l => !anaIsNew(l)).length >= 10) break;
+  }
+  const scored = found.map(l => ({ l, score: anaScore(l, inp, bt), bld: bt.length > 0 && anaBldMatch(l, bt) }))
+    .sort((a, b) => b.score - a.score);
+  const seenK = new Map(), uniq = [];
+  scored.forEach(x => {
+    const l = x.l, k = [Math.round(anaM2(l)), Math.round((anaPrice(l, inp.op) || 0) / 1000), parseInt(l.bedrooms) || 0, Math.round(parseFloat(l.bathrooms) || 0)].join('|');
+    if (seenK.has(k)) seenK.get(k).dupes = (seenK.get(k).dupes || 0) + 1; else { seenK.set(k, x); uniq.push(x); }
+  });
+  scored.length = 0; uniq.forEach(x => scored.push(x));
+  const maxS = Math.max(1, ...scored.map(x => x.score));
+  scored.forEach(x => { x.match = Math.max(0, Math.round(x.score / maxS * 100)); });
+
+  const bld = scored.filter(x => x.bld);
+  const resale = scored.filter(x => !x.bld && !anaIsNew(x.l));
+  const newp = scored.filter(x => !x.bld && anaIsNew(x.l));
+
+  const statPool = [...bld.filter(x => !anaIsNew(x.l)), ...resale].sort((a, b) => b.score - a.score);
+  const valPool = statPool.slice(0, 25);
+  const ppmAll = statPool.map(x => anaPpm(x.l, inp.op)).filter(Boolean);
+  const doms = statPool.map(x => anaDays(x.l.published)).filter(d => d != null).sort((a, b) => a - b);
+  const stats = {
+    ppmMean: anaTrimMean(valPool.map(x => anaPpm(x.l, inp.op)).filter(Boolean)), ppmMeanAll: anaTrimMean(ppmAll),
+    ppmMedian: anaPctl([...ppmAll].sort((a, b) => a - b), 0.5),
+    inventory: statPool.length, bldInventory: bld.length, newInventory: newp.length,
+    domMedian: doms.length >= 5 ? Math.round(anaPctl(doms, 0.5)) : null, domN: doms.length, domOf: statPool.length,
+  };
+
+  let val = null;
+  const ppms = valPool.map(x => anaPpm(x.l, inp.op)).filter(Boolean).sort((a, b) => a - b);
+  if (ppms.length >= 5) {
+    const r = q => anaRound(anaPctl(ppms, q) * inp.m2, inp.op);
+    let fast = r(0.20), strat = r(0.50), asp = r(0.80);
+    if (strat <= fast) fast = anaRound(strat * 0.94, inp.op);
+    if (asp <= strat) asp = anaRound(strat * 1.08, inp.op);
+    val = { lo: Math.min(r(0.25), strat), hi: Math.max(r(0.75), strat), fast, strat, asp, launch: strat,
+            p25: anaPctl(ppms, 0.25), p50: anaPctl(ppms, 0.5), p75: anaPctl(ppms, 0.75), n: ppms.length };
+  }
+  return { inp, scope, bt, bld, resale, newp, stats, val, cutoff: new Date().toISOString().slice(0, 10) };
+}
+
+// ── UI ───────────────────────────────────────────────────────────────────────
+function anaRefreshBuildingList() {
+  const hood = document.getElementById('aNhood')?.value, dl = document.getElementById('aBldList');
+  if (!dl) return;
+  dl.innerHTML = '';
+  if (!hood) return;
+  const rx = /\b(?:[Pp]\.?\s?[Hh]\.?|P\.H\.|[Tt]orres?|TORRES?|[Tt]ower|TOWER|[Ee]dificio|EDIFICIO|[Rr]esidencial|RESIDENCIAL|[Rr]esidences?|RESIDENCES?)\s+([A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑa-záéíóúñ0-9'&\-]*(?:\s+[A-ZÁÉÍÓÚÑ0-9][A-ZÁÉÍÓÚÑa-záéíóúñ0-9'&\-]*){0,2})/g;
+  const title = w => w.toLowerCase().replace(/(^|[\s\-])([a-záéíóúñ])/g, (m0, p, c) => p + c.toUpperCase());
+  const counts = new Map(), shown = new Map();
+  const bump = (disp) => { const k = anaNorm(disp); if (!k) return; counts.set(k, (counts.get(k) || 0) + 1); if (!shown.has(k)) shown.set(k, disp); };
+  ALL_DATA.forEach(l => {
+    if (l.neighborhood !== hood) return;
+    if (ANA_BLD_SOURCES.has(l.source) && l.building && l.building.length < 40 && !/agency|engel|volker|sotheby|re\/max/i.test(l.building)) bump(l.building.trim());
+    const txt = (l.name || '') + ' ' + (l.address || ''); let m; rx.lastIndex = 0;
+    while ((m = rx.exec(txt))) { const nm = m[1].trim(); if (nm.length > 2 && !/^(en|de|del|la|el|con|para|venta|alquiler|costa|panama)$/i.test(nm)) bump('PH ' + title(nm)); }
+  });
+  const counts2 = new Map([...counts.entries()].map(([k, n]) => [shown.get(k), n]));
+  counts.clear(); counts2.forEach((n, k) => counts.set(k, n));
+  [...counts.entries()].filter(([, n]) => n >= 2).sort((a, b) => b[1] - a[1]).slice(0, 60)
+    .forEach(([k]) => { const o = document.createElement('option'); o.value = k; dl.appendChild(o); });
+}
+
+function anaCard(it, key, op, checked) {
+  const l = it.l, price = anaPrice(l, op), m2 = anaM2(l), ppm = anaPpm(l, op);
+  const src = SOURCES[l.source] || { bg: '#eee', text: '#444', label: l.source };
+  const dom = anaDays(l.published), seen = anaDays(l.first_seen);
+  const specs = [l.bedrooms ? l.bedrooms + ' bd' : null, l.bathrooms ? l.bathrooms + ' ba' : null, m2 ? Math.round(m2) + ' m²' : null,
+    ppm ? '$' + Math.round(ppm).toLocaleString('en-US') + '/m²' : null, l.parking ? '🅿 ' + l.parking : null,
+    dom != null ? dom + ' d' : (seen != null ? '≥' + seen + ' d*' : null)].filter(Boolean).join(' · ');
+  return `<div class="comp-card${checked ? ' selected' : ''}" data-k="${key}" onclick="toggleCompCard(this,event,0,'${(l.link || '').replace(/'/g, "\\'")}')">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px">
+      <div style="display:flex;align-items:center;gap:6px">
+        <input type="checkbox" class="comp-checkbox" ${checked ? 'checked' : ''} onclick="event.stopPropagation()" onchange="anaToggle(this,'${key}')">
+        <span class="sbadge" style="background:${src.bg};color:${src.text}">${src.label}</span>
+        <span style="font-size:9px;color:var(--text-muted)">${it.match}%${it.dupes ? ' · +' + it.dupes + ' rep.' : ''}</span>
+      </div>
+      <strong style="font-family:var(--font-serif);font-size:14px">${fmtFull(price)}</strong>
+    </div>
+    <div style="font-size:11.5px;font-weight:500">${anaEsc((l.name || l.building || l.address || '—').slice(0, 110))}</div>
+    <div style="font-size:10px;color:var(--text-muted);margin-top:3px">${specs}</div>
+  </div>`;
+}
+
+function runAnalysis() {
+  const inp = anaReadInput();
+  if (!inp.hood || !inp.m2) { alert('Please fill in Neighborhood and Size (m²).'); return; }
+  const R = anaBuild(inp);
+  if (!R.resale.length && !R.bld.length && !R.newp.length) { alert('Not enough comparable data for this search. Try another property type or neighborhood.'); return; }
+  ANA.last = R; anaOperation = inp.op;
+  ANA.items = []; ANA.sel = new Set();
+  const addSection = (arr, sec, pre) => arr.forEach((it, i) => { it.sec = sec; it.key = sec + i; ANA.items.push(it); if (i < pre) ANA.sel.add(it.key); });
+  addSection(R.bld, 'b', ANA_PRESELECT_BLD); addSection(R.resale, 'r', ANA_PRESELECT); addSection(R.newp, 'n', ANA_PRESELECT_NEW);
+
+  const es = currentLang === 'es', op = inp.op, v = R.val, S = R.stats;
+  const resEl = document.getElementById('anaResult'); resEl.style.display = 'block';
+
+  // price position (neutral wording — the report gives a range, not a verdict)
+  let pos = '';
+  if (inp.price && v) {
+    const diff = Math.round((inp.price / v.strat - 1) * 100), inside = inp.price >= v.lo && inp.price <= v.hi;
+    pos = es ? `Precio del cliente ${anaMoney(inp.price)} — ${Math.abs(diff)}% ${diff >= 0 ? 'por encima' : 'por debajo'} del precio estratégico; ${inside ? 'dentro' : 'fuera'} del rango estimado.`
+             : `Client price ${anaMoney(inp.price)} — ${Math.abs(diff)}% ${diff >= 0 ? 'above' : 'below'} the strategic price; ${inside ? 'inside' : 'outside'} the estimated range.`;
+  }
+  const perMo = op === 'rent' ? (es ? ' /mes' : ' /mo') : '';
+  document.getElementById('verdict').innerHTML = v ? `
+    <div style="font-size:9.5px;letter-spacing:2px;text-transform:uppercase;color:var(--text-muted)">${es ? 'RANGO ESTIMADO DE VALOR COMERCIAL' : 'ESTIMATED MARKET VALUE RANGE'}</div>
+    <div style="font-family:var(--font-serif);font-size:30px;font-weight:600;color:var(--red);margin:6px 0">${anaMoney(v.lo)} – ${anaMoney(v.hi).replace('US$ ', '')}${perMo}</div>
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0;text-align:center">
+      ${[[es ? 'Venta acelerada' : 'Fast sale', v.fast], [es ? 'Estratégico' : 'Strategic', v.strat], [es ? 'Aspiracional' : 'Aspirational', v.asp]]
+        .map(([k, x]) => `<div class="range-box"><div class="rv">${anaMoney(x)}</div><div class="rl">${k}</div></div>`).join('')}
+    </div>
+    <div style="font-size:9.5px;letter-spacing:2px;text-transform:uppercase;color:var(--text-muted)">${es ? 'PRECIO DE LANZAMIENTO RECOMENDADO' : 'RECOMMENDED LAUNCH PRICE'}</div>
+    <div style="font-family:var(--font-serif);font-size:24px;font-weight:600">${anaMoney(v.launch)}${perMo}</div>
+    ${pos ? `<div style="font-size:12.5px;color:var(--text-muted);margin-top:10px;line-height:1.5">${pos}</div>` : ''}
+    <div style="font-size:11px;color:var(--text-muted);margin-top:6px">${es ? 'Percentiles 20 / 25–75 / 50 / 80 del US$/m² de los' : 'Percentiles 20 / 25–75 / 50 / 80 of the US$/m² of the'} ${v.n} ${es ? 'comparables más cercanos' : 'closest comparables'}${R.scope ? ' · ' + (es ? 'ampliado: ' : 'widened: ') + R.scope : ''}.</div>`
+    : `<div style="font-size:14px;color:var(--text-muted)">${es ? 'Pocos comparables (' + S.inventory + ') para estimar un rango fiable. Revisa la lista y amplía los criterios.' : 'Too few comparables (' + S.inventory + ') for a reliable range. Review the list or widen the criteria.'}</div>`;
+
+  const domTxt = S.domMedian != null ? S.domMedian + (es ? ' días' : ' days') : 'N/D';
+  document.getElementById('rangeGrid').innerHTML = `
+    <div class="range-box"><div class="rv">${S.ppmMean ? '$' + Math.round(S.ppmMean).toLocaleString('en-US') : 'N/D'}</div><div class="rl">${es ? 'OFERTA PROMEDIO / m² (25 + cercanos)' : 'AVG ASKING / m² (25 closest)'}</div></div>
+    <div class="range-box"><div class="rv">N/D</div><div class="rl">${es ? 'CIERRE COMPARABLE / m²' : 'CLOSED / m²'}</div></div>
+    <div class="range-box"><div class="rv">${S.inventory}</div><div class="rl">${es ? 'INVENTARIO ACTIVO' : 'ACTIVE INVENTORY'}${S.bldInventory ? ' · ' + S.bldInventory + (es ? ' en su edificio' : ' in building') : ''}</div></div>
+    <div class="range-box"><div class="rv">${domTxt}</div><div class="rl">${es ? 'DÍAS EN MERCADO' : 'DAYS ON MARKET'} <span style="text-transform:none;letter-spacing:0">(${S.domN}/${S.domOf})</span></div></div>`;
+
+  document.getElementById('compBar').style.display = 'flex';
+  const section = (title, arr, sec, hint) => arr.length ? `<div class="comp-sec-lbl" style="margin:16px 0 8px">${title} (${arr.length})${hint ? ` <span style="font-weight:400;letter-spacing:0;text-transform:none;color:var(--text-muted)">${hint}</span>` : ''}</div>
+    <div class="comp-grid" style="max-height:none">${arr.slice(0, 40).map(it => anaCard(it, it.key, op, ANA.sel.has(it.key))).join('')}</div>` : '';
+  document.getElementById('compGrid').style.display = 'none';
+  document.getElementById('compSections').innerHTML =
+    section(es ? 'EN SU EDIFICIO' : 'IN THE SAME BUILDING', R.bld, 'b', '') +
+    section(es ? 'REVENTAS — COMPARABLES MÁS CERCANOS' : 'RESALE — CLOSEST COMPARABLES', R.resale, 'r', es ? '(ordenados por afinidad %)' : '(sorted by match %)') +
+    section(es ? 'PROYECTOS NUEVOS (APARTE: el nuevo suele ser más caro por m²)' : 'NEW PROJECTS (separate: new build is usually pricier per m²)', R.newp, 'n', '');
+  document.getElementById('compSecLbl').textContent = es ? 'COMPARABLES' : 'COMPARABLES';
+  document.getElementById('compExportBar').style.display = 'block';
+  document.getElementById('compSelectAll').checked = false;
+  anaUpdateSel();
+  resEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function anaToggle(cb, key) {
+  cb.closest('.comp-card').classList.toggle('selected', cb.checked);
+  cb.checked ? ANA.sel.add(key) : ANA.sel.delete(key);
+  anaUpdateSel();
+}
+function anaUpdateSel() {
+  const n = ANA.sel.size;
+  document.getElementById('compSelCount').textContent = n + (currentLang === 'es' ? ' seleccionados' : ' selected');
+  const all = document.getElementById('compSelectAll');
+  const shown = document.querySelectorAll('#compSections .comp-card').length;
+  if (all) { all.indeterminate = n > 0 && n < shown; }
+}
+function onCompCheck() { anaUpdateSel(); }
+function toggleSelectAll(allCb) {
+  document.querySelectorAll('#compSections .comp-card').forEach(card => {
+    const cb = card.querySelector('.comp-checkbox'); cb.checked = allCb.checked;
+    card.classList.toggle('selected', allCb.checked);
+    allCb.checked ? ANA.sel.add(card.dataset.k) : ANA.sel.delete(card.dataset.k);
+  });
+  anaUpdateSel();
+}
 function toggleCompCard(card, event, idx, link) {
   if (event.target.type === 'checkbox') return;
   if (link) openUrl(link);
@@ -1747,181 +1909,167 @@ function openUrl(url) {
   a.href = url; a.target = '_blank'; a.rel = 'noopener noreferrer';
   document.body.appendChild(a); a.click(); a.remove();
 }
-function onCompCheck() {
-  const cards = document.querySelectorAll('#compGrid .comp-card');
-  const checked = [...cards].filter(c => c.querySelector('.comp-checkbox')?.checked);
-  const n = checked.length;
-  document.getElementById('compSelCount').textContent = n + ' selected';
-  const bar = document.getElementById('compExportBar');
-  if (bar) bar.style.display = n > 0 ? 'block' : 'none';
-  const all = document.getElementById('compSelectAll');
-  if (all) { all.indeterminate = n > 0 && n < cards.length; all.checked = n === cards.length; }
-}
-function toggleSelectAll(allCb) {
-  document.querySelectorAll('#compGrid .comp-card').forEach(card => {
-    const cb = card.querySelector('.comp-checkbox');
-    cb.checked = allCb.checked;
-    card.classList.toggle('selected', allCb.checked);
+
+// ── EXPORT (Spanish — feeds the "Property Intelligence" template) ───────────
+function anaRows() {
+  const R = ANA.last, op = R.inp.op, rows = [];
+  const lab = { b: 'Mismo edificio', r: 'Oferta', n: 'Proyecto nuevo' };
+  ANA.items.filter(it => ANA.sel.has(it.key)).forEach(it => {
+    const l = it.l, price = anaPrice(l, op), m2 = anaM2(l), dom = anaDays(l.published), seen = anaDays(l.first_seen);
+    rows.push({ tipo: lab[it.sec], name: (l.name || l.building || '—').slice(0, 120), hood: l.neighborhood || '', m2: Math.round(m2),
+      price, ppm: m2 ? Math.round(price / m2) : '', beds: l.bedrooms || '', baths: l.bathrooms || '', park: l.parking || '',
+      pub: l.published || '', dom: dom != null ? dom : 'N/D', seen: seen != null ? seen : '', src: (SOURCES[l.source] || { label: l.source }).label,
+      link: l.link || '', match: it.match, year: l.year_built || '' });
   });
-  onCompCheck();
+  return rows;
 }
+function anaFacts() {
+  const R = ANA.last, i = R.inp, S = R.stats, v = R.val, es = true, op = i.op;
+  const date = new Date().toLocaleDateString('es-PA', { year: 'numeric', month: 'long', day: 'numeric' });
+  const opTxt = op === 'rent' ? 'alquiler' : 'venta';
+  const prop = [i.bld || i.hood, ({ apartment: 'Apartamento', house: 'Casa', land: 'Terreno', commercial: 'Comercial' })[i.type] || 'Propiedad',
+    i.m2 + ' m²', i.beds ? (i.beds === '5' ? '5+' : i.beds) + ' recámaras' : '', i.baths ? i.baths + ' baños' : '', i.park ? i.park + ' estac.' : '', i.cond].filter(Boolean).join(' · ');
+  const srcs = [...new Set(ANA.items.map(it => (SOURCES[it.l.source] || { label: it.l.source }).label))].join(', ');
+  return { date, opTxt, prop, srcs, i, S, v };
+}
+
 function exportComps() {
-  const cards = [...document.querySelectorAll('#compGrid .comp-card')].filter(c => c.querySelector('.comp-checkbox')?.checked);
-  if (!cards.length) return;
-  if (typeof XLSX === 'undefined') { alert('Excel library not loaded — please refresh the page and try again.'); return; }
-  const btn = document.getElementById('compExportBtn');
-  if (btn) { btn.textContent = '⏳ Generating...'; btn.disabled = true; }
+  const wantX = document.getElementById('expXlsx')?.checked, wantP = document.getElementById('expPdf')?.checked;
+  if (!ANA.last || !ANA.sel.size) { alert('Select at least one comparable.'); return; }
+  if (!wantX && !wantP) { alert('Choose Excel and/or PDF.'); return; }
+  const btn = document.getElementById('compExportBtn'); if (btn) { btn.disabled = true; btn.textContent = '⏳ …'; }
   try {
-
-  const selected = cards.map(c => anaComparables[parseInt(c.dataset.idx)]).filter(Boolean);
-  const neighborhood = document.getElementById('aNhood')?.value || 'Panama';
-  const dateStr = new Date().toLocaleDateString('en-US',{year:'numeric',month:'long',day:'numeric'});
-
-  // ── Style helpers ────────────────────────────────────
-  const fill  = rgb => ({ patternType:'solid', fgColor:{ rgb } });
-  const font  = (rgb, sz, bold, ul) => ({ name:'Arial', color:{ rgb }, sz: sz||10, bold:!!bold, underline:!!ul });
-  const align = (h, v, wrap) => ({ horizontal:h||'left', vertical:v||'center', wrapText:!!wrap });
-  const bord  = rgb => { const s = { style:'thin', color:{ rgb } }; return { top:s, bottom:s, left:s, right:s }; };
-
-  const BK='1A1A1A', WH='FFFFFF', RD='CC0000', RDLT='FFF0F0', GY='F7F7F7', BD='D8D8D8';
-
-  // ── Build rows array ─────────────────────────────────
-  // Row 1: title (will style cell A1)
-  // Row 2: subtitle
-  // Row 3: empty spacer
-  // Row 4: headers
-  // Rows 5+: data
-  // Last rows: empty + average
-  const aoa = [];
-  aoa.push([neighborhood + ' — Comparable Listings','','','','','','','']); // row 1
-  aoa.push(['The Agency RE Panama  ·  ' + dateStr,'','','','','','','']);   // row 2
-  aoa.push(['','','','','','','','']);                                       // row 3 spacer
-  aoa.push(['Name','Neighborhood','Price ($)','Size (m²)','Price / m²','Beds','Baths','Source']); // row 4
-
-  const dataStart = 5; // 1-indexed
-  selected.forEach(l => {
-    const price = anaOperation==='rent' ? l.price_rent : l.price_sale;
-    const m2    = parseFloat(l.const_m2) || 0;
-    const ppm2  = (price && m2) ? Math.round(price/m2) : '';
-    aoa.push([
-      l.name || l.building || '—',
-      l.neighborhood || '—',
-      price || '',
-      m2    || '',
-      ppm2,
-      l.bedrooms  || '',
-      l.bathrooms || '',
-      (SOURCES[l.source]||{label:l.source}).label,
-    ]);
-  });
-
-  const ppms = selected.map(l => { const p=anaOperation==='rent'?l.price_rent:l.price_sale, m=parseFloat(l.const_m2); return (p&&m)?p/m:null; }).filter(Boolean);
-  const avgPpm2 = ppms.length ? Math.round(ppms.reduce((a,b)=>a+b,0)/ppms.length) : null;
-  if (avgPpm2) {
-    aoa.push(['','','','','','','','']);  // spacer
-    aoa.push(['AVERAGE PRICE / m²','','','', avgPpm2 ,'','','']);
-  }
-
-  // ── Create worksheet ─────────────────────────────────
-  const wb = XLSX.utils.book_new();
-  const ws = XLSX.utils.aoa_to_sheet(aoa);
-
-  // Merges: A1:H1, A2:H2, A3:H3
-  ws['!merges'] = [
-    { s:{r:0,c:0}, e:{r:0,c:7} },
-    { s:{r:1,c:0}, e:{r:1,c:7} },
-    { s:{r:2,c:0}, e:{r:2,c:7} },
-  ];
-  if (avgPpm2) {
-    const avgR = dataStart - 1 + selected.length + 1; // 0-indexed
-    ws['!merges'].push({ s:{r:avgR,c:0}, e:{r:avgR,c:3} });
-  }
-
-  // Column widths
-  ws['!cols'] = [{wch:38},{wch:18},{wch:15},{wch:11},{wch:13},{wch:7},{wch:8},{wch:20}];
-  // Row heights
-  ws['!rows'] = [
-    {hpt:30}, // title
-    {hpt:16}, // subtitle
-    {hpt:6},  // spacer
-    {hpt:20}, // headers
-    ...selected.map(()=>({hpt:18})),
-  ];
-
-  // ── Apply cell styles ────────────────────────────────
-  const enc = (r,c) => XLSX.utils.encode_cell({r,c});
-
-  // Title row (row 0)
-  const r0 = ws[enc(0,0)];
-  if(r0){ r0.s = { font:font(WH,15,true), fill:fill(BK), alignment:align('left','center'), border:bord(BK) }; }
-
-  // Subtitle row (row 1)
-  const r1 = ws[enc(1,0)];
-  if(r1){ r1.s = { font:{name:'Arial',color:{rgb:'AAAAAA'},sz:9,italic:true}, fill:fill(BK), alignment:align('left','center'), border:bord(BK) }; }
-
-  // Header row (row 3)
-  for(let c=0;c<8;c++){
-    const cell = ws[enc(3,c)];
-    if(cell) cell.s = {
-      font: font(WH,10,true),
-      fill: fill(RD),
-      alignment: align(c===0?'left':'center','center'),
-      border: bord(RD),
-    };
-  }
-
-  // Data rows
-  selected.forEach((l, i) => {
-    const r = dataStart - 1 + i; // 0-indexed
-    const price = anaOperation==='rent' ? l.price_rent : l.price_sale;
-    const m2    = parseFloat(l.const_m2) || 0;
-    const ppm2  = (price && m2) ? Math.round(price/m2) : null;
-    const bg    = i%2===0 ? 'FFFFFF' : GY;
-    for(let c=0;c<8;c++){
-      let cell = ws[enc(r,c)];
-      if(!cell){ ws[enc(r,c)] = {v:'',t:'s'}; cell = ws[enc(r,c)]; }
-      cell.s = {
-        font: font(BK, 10, false),
-        fill: fill(bg),
-        alignment: align(c===0?'left':'center','center'),
-        border: bord(BD),
-      };
-    }
-    // Price format
-    if(price){ const pc=ws[enc(r,2)]; if(pc){ pc.z='$#,##0'; pc.t='n'; pc.v=price; } }
-    if(m2)   { const mc=ws[enc(r,3)]; if(mc){ mc.z='#,##0';  mc.t='n'; mc.v=m2;   } }
-    if(ppm2) { const sc=ws[enc(r,4)]; if(sc){ sc.z='$#,##0'; sc.t='n'; sc.v=ppm2; } }
-    // Hyperlink + blue underline on Name
-    if(l.link){
-      const nc = ws[enc(r,0)];
-      if(nc){ nc.l = { Target: l.link }; nc.s.font = font('0563C1',10,false,true); }
-    }
-  });
-
-  // Average row
-  if(avgPpm2){
-    const avgR = dataStart - 1 + selected.length + 1; // 0-indexed (skip spacer row)
-    const lbl = ws[enc(avgR,0)];
-    if(lbl){ lbl.s = { font:font(RD,10,true), fill:fill(RDLT), alignment:align('left','center'), border:bord(BD) }; }
-    const val = ws[enc(avgR,4)];
-    if(val){ val.s = { font:font(RD,12,true), fill:fill(RDLT), alignment:align('center','center'), border:bord(BD) }; val.z='$#,##0'; val.t='n'; val.v=avgPpm2; }
-    for(const c of [1,2,3,5,6,7]){
-      let cell=ws[enc(avgR,c)]; if(!cell){ws[enc(avgR,c)]={v:'',t:'s'};cell=ws[enc(avgR,c)];}
-      cell.s = { fill:fill(RDLT), border:bord(BD) };
-    }
-  }
-
-  // ── Download ─────────────────────────────────────────
-  XLSX.utils.book_append_sheet(wb, ws, 'Comparables');
-  const fname = 'Comparables_' + neighborhood.replace(/\s+/g,'_') + '_' + new Date().toISOString().slice(0,10) + '.xlsx';
-  XLSX.writeFile(wb, fname, { cellStyles: true });
-  if (btn) { btn.textContent = '⬇ EXPORT SELECTED TO EXCEL'; btn.disabled = false; }
-  } catch(err) {
-    if (btn) { btn.textContent = '⬇ EXPORT SELECTED TO EXCEL'; btn.disabled = false; }
-    alert('Export error: ' + err.message);
-    console.error('exportComps error:', err);
-  }
+    const base = 'PropertyReview_' + (ANA.last.inp.hood || 'Panama').replace(/\s+/g, '_') + '_' + new Date().toISOString().slice(0, 10);
+    if (wantX) anaExcel(base);
+    if (wantP) anaPdf(base);
+  } catch (err) { alert('Export error: ' + err.message); console.error(err); }
+  if (btn) { btn.disabled = false; btn.textContent = currentLang === 'es' ? '⬇ GENERAR' : '⬇ GENERATE'; }
 }
+
+function anaExcel(base) {
+  if (typeof XLSX === 'undefined') throw new Error('Excel library not loaded — refresh the page.');
+  const F = anaFacts(), R = ANA.last, i = F.i, S = F.S, v = F.v, rows = anaRows(), op = i.op;
+  const BK = '1A1A1A', WH = 'FFFFFF', RD = 'CC0000', RDLT = 'FFF0F0', GY = 'F7F7F7', BD = 'D8D8D8', YL = 'FFF7D6';
+  const fill = rgb => ({ patternType: 'solid', fgColor: { rgb } });
+  const font = (rgb, sz, bold, ul) => ({ name: 'Arial', color: { rgb }, sz: sz || 10, bold: !!bold, underline: !!ul });
+  const bord = rgb => { const s = { style: 'thin', color: { rgb } }; return { top: s, bottom: s, left: s, right: s }; };
+  const enc = (r, c) => XLSX.utils.encode_cell({ r, c });
+  const wb = XLSX.utils.book_new();
+
+  // Sheet 1 — Comparables: header, then the CLIENT'S PROPERTY as the first data row, then the comparables
+  const head = ['Tipo', 'Edificio / título', 'Barrio', 'm²', op === 'rent' ? 'Alquiler US$/mes' : 'Precio US$', 'US$/m²', 'Rec.', 'Baños', 'Estac.', 'Publicada', 'Días en mercado', 'Visto en ReVa (días)', 'Fuente', 'Enlace', 'Afinidad %'];
+  const aoa = [head];
+  aoa.push(['SU PROPIEDAD', F.prop, i.hood, i.m2, i.price || 'N/D', i.price ? Math.round(i.price / i.m2) : 'N/D', i.beds || '', i.baths || '', i.park || '', '', '', '', i.client ? 'Cliente: ' + i.client : 'Cliente', '', '']);
+  rows.forEach(r => aoa.push([r.tipo, r.name, r.hood, r.m2 || '', r.price || '', r.ppm, r.beds, r.baths, r.park, r.pub, r.dom, r.seen, r.src, r.link ? 'ver' : '', r.match]));
+  aoa.push([]); aoa.push(['* "Días en mercado" solo cuando existe fecha de publicación real; "Visto en ReVa" = días desde que ReVa detectó la propiedad (el seguimiento comenzó el 4-jun-2026).']);
+  const ws = XLSX.utils.aoa_to_sheet(aoa);
+  ws['!cols'] = [{ wch: 16 }, { wch: 56 }, { wch: 18 }, { wch: 7 }, { wch: 16 }, { wch: 9 }, { wch: 6 }, { wch: 7 }, { wch: 7 }, { wch: 12 }, { wch: 14 }, { wch: 14 }, { wch: 20 }, { wch: 8 }, { wch: 10 }];
+  ws['!freeze'] = { xSplit: 0, ySplit: 1 }; ws['!views'] = [{ state: 'frozen', ySplit: 1 }];
+  for (let c = 0; c < head.length; c++) { const x = ws[enc(0, c)]; if (x) x.s = { font: font(WH, 10, true), fill: fill(RD), alignment: { horizontal: 'center', vertical: 'center', wrapText: true }, border: bord(RD) }; }
+  for (let r = 1; r < aoa.length - 2; r++) {
+    const isClient = r === 1, bg = isClient ? YL : (r % 2 ? 'FFFFFF' : GY);
+    for (let c = 0; c < head.length; c++) {
+      let x = ws[enc(r, c)]; if (!x) { ws[enc(r, c)] = { v: '', t: 's' }; x = ws[enc(r, c)]; }
+      x.s = { font: font(BK, 10, isClient), fill: fill(bg), alignment: { horizontal: c === 1 ? 'left' : 'center', vertical: 'center', wrapText: c === 1 }, border: bord(BD) };
+      if ([4, 5].includes(c) && typeof x.v === 'number') x.z = '$#,##0';
+      if (c === 3 && typeof x.v === 'number') x.z = '#,##0';
+    }
+    const row = rows[r - 2];
+    if (!isClient && row && row.link) { const lc = ws[enc(r, 13)]; if (lc) { lc.l = { Target: row.link }; lc.s.font = font('0563C1', 10, false, true); } }
+  }
+  const noteC = ws[enc(aoa.length - 1, 0)]; if (noteC) noteC.s = { font: { name: 'Arial', sz: 8, italic: true, color: { rgb: '888888' } } };
+  XLSX.utils.book_append_sheet(wb, ws, 'Comparables');
+
+  // Sheet 2 — Resumen
+  const sum = [
+    ['Property Intelligence — datos de mercado (uso interno)'], ['The Agency Panamá · ' + F.date + (i.client ? ' · Preparado para: ' + i.client : '')], [],
+    ['SU PROPIEDAD'], [F.prop], ['Atributos diferenciales: ' + (i.attrs || 'N/D')], [],
+    ['EL MERCADO EN NÚMEROS'],
+    ['Oferta promedio / m²', S.ppmMean ? Math.round(S.ppmMean) : 'N/D', 'media recortada de los ' + (v ? v.n : 0) + ' comparables más cercanos. Todo el barrio (' + S.inventory + ' ofertas): media $' + (S.ppmMeanAll ? Math.round(S.ppmMeanAll) : 'N/D') + ', mediana $' + (S.ppmMedian ? Math.round(S.ppmMedian) : 'N/D')],
+    ['Cierre comparable / m²', 'N/D', 'ReVa solo registra precios de oferta; no hay precios de cierre verificables'],
+    ['Inventario activo', S.inventory, 'unidades comparables' + (S.bldInventory ? '; ' + S.bldInventory + ' en su edificio' : '') + '; ' + S.newInventory + ' proyectos nuevos aparte'],
+    ['Días en mercado', S.domMedian != null ? S.domMedian : 'N/D', 'mediana; ' + S.domN + ' de ' + S.domOf + ' comparables con fecha de publicación real'],
+    [],
+    ['RANGO ESTIMADO DE VALOR COMERCIAL (' + F.opTxt + ')'], [v ? anaMoney(v.lo) + ' – ' + anaMoney(v.hi).replace('US$ ', '') : 'N/D (pocos comparables)'],
+    ['Escenario', 'Precio de salida', 'Objetivo / riesgo'],
+    ['Venta acelerada', v ? v.fast : 'N/D', 'Priorizar liquidez y competitividad (percentil 20 del US$/m²).'],
+    ['Estratégico', v ? v.strat : 'N/D', 'Equilibrar valor y probabilidad de venta (mediana).'],
+    ['Aspiracional', v ? v.asp : 'N/D', 'Explorar mayor precio; riesgo de mayor permanencia (percentil 80).'],
+    ['Precio de lanzamiento recomendado', v ? v.launch : 'N/D', 'Igual al escenario estratégico; el agente puede ajustarlo por atributos y plazo.'],
+    [], ['Precio del cliente', i.price || 'N/D', i.price && v ? (Math.round((i.price / v.strat - 1) * 100) + '% vs precio estratégico') : ''],
+    [], ['FUENTES Y FECHA DE CORTE'], [F.srcs + ' — datos al ' + F.date + '. Distinguir oferta de cierre; N/D cuando no hay información verificable.'],
+    ['Método: comparables del mismo barrio' + (i.bld ? ' y edificio' : '') + ', tamaño ±30% (ampliado si hay pocos: ' + (R.scope || 'no fue necesario') + '), sin duplicados entre portales, ordenados por afinidad; US$/m² con percentiles de los ' + (v ? v.n : 0) + ' más cercanos.'],
+  ];
+  const ws2 = XLSX.utils.aoa_to_sheet(sum);
+  ws2['!cols'] = [{ wch: 36 }, { wch: 22 }, { wch: 90 }];
+  [0, 3, 7, 13, 21].forEach(r => { const x = ws2[enc(r, 0)]; if (x) x.s = { font: font(r === 0 ? WH : RD, r === 0 ? 14 : 10, true), fill: r === 0 ? fill(BK) : undefined }; });
+  for (let r = 8; r < sum.length; r++) { const b = ws2[enc(r, 1)]; if (b && typeof b.v === 'number') { b.z = b.v > 5000 ? '$#,##0' : '#,##0'; b.s = { font: font(BK, 10, true) }; } }
+  XLSX.utils.book_append_sheet(wb, ws2, 'Resumen');
+
+  // Sheet 3 — Plantilla: key/value pairs named like the Property Intelligence template
+  const t = [['Campo (plantilla)', 'Valor'],
+    ['Preparado para', i.client || 'N/D'], ['Fecha', F.date], ['Su propiedad', F.prop], ['Atributos diferenciales', i.attrs || 'N/D'],
+    ['Oferta promedio / m²', S.ppmMean ? Math.round(S.ppmMean) : 'N/D'], ['Cierre comparable / m²', 'N/D'], ['Inventario activo (unidades)', S.inventory],
+    ['Días en mercado', S.domMedian != null ? S.domMedian : 'N/D'],
+    ['Rango estimado de valor comercial', v ? v.lo + ' – ' + v.hi : 'N/D'], ['Venta acelerada', v ? v.fast : 'N/D'], ['Estratégico', v ? v.strat : 'N/D'], ['Aspiracional', v ? v.asp : 'N/D'],
+    ['Precio de lanzamiento recomendado', v ? v.launch : 'N/D'], ['Precio actual del cliente', i.price || 'N/D'],
+    ['Fuentes y fecha de corte', F.srcs + ' — ' + F.date]];
+  const ws3 = XLSX.utils.aoa_to_sheet(t); ws3['!cols'] = [{ wch: 38 }, { wch: 70 }];
+  for (let c = 0; c < 2; c++) { const x = ws3[enc(0, c)]; if (x) x.s = { font: font(WH, 10, true), fill: fill(RD) }; }
+  XLSX.utils.book_append_sheet(wb, ws3, 'Plantilla');
+  XLSX.writeFile(wb, base + '.xlsx', { cellStyles: true });
+}
+
+function anaPdf(base) {
+  if (!window.jspdf || !window.jspdf.jsPDF) throw new Error('PDF library not loaded — refresh the page.');
+  const { jsPDF } = window.jspdf, doc = new jsPDF({ unit: 'pt', format: 'a4' });
+  const F = anaFacts(), R = ANA.last, i = F.i, S = F.S, v = F.v, rows = anaRows(), op = i.op;
+  const RED = [237, 28, 36], BLK = [26, 26, 26], W = doc.internal.pageSize.getWidth(), M = 40;
+  let y = 0;
+  const header = () => {
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(13); doc.setTextColor(...BLK); doc.text('THE AGENCY', M, 38);
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(120); doc.text('PANAMÁ · CONFIDENCIAL · USO INTERNO', W - M, 38, { align: 'right' });
+    doc.setDrawColor(...RED); doc.setLineWidth(1.6); doc.line(M, 46, W - M, 46); y = 70;
+  };
+  const h2 = (txt) => { doc.setFont('helvetica', 'bold'); doc.setFontSize(11); doc.setTextColor(...BLK); doc.text(txt, M, y); y += 14; };
+  const para = (txt, sz = 9.5, col = [60, 60, 60]) => { doc.setFont('helvetica', 'normal'); doc.setFontSize(sz); doc.setTextColor(...col); const L = doc.splitTextToSize(txt, W - 2 * M); doc.text(L, M, y); y += L.length * (sz + 3) + 4; };
+  header();
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(8); doc.setTextColor(...RED); doc.text('PROPERTY INTELLIGENCE · DATOS DE MERCADO', M, y); y += 20;
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(22); doc.setTextColor(...BLK); doc.text('Property Review', M, y); y += 16;
+  para('Preparado para: ' + (i.client || '[Nombre]') + '  |  ' + F.date + '  |  ' + (i.op === 'rent' ? 'Alquiler' : 'Venta'), 9, [110, 110, 110]);
+  h2('Su propiedad'); para(F.prop); para('Atributos diferenciales: ' + (i.attrs || 'N/D'), 9.5);
+  h2('El mercado en números');
+  doc.autoTable({ startY: y, margin: { left: M, right: M }, theme: 'plain', styles: { fontSize: 9, cellPadding: 5 }, headStyles: { fillColor: [238, 238, 238], textColor: [90, 90, 90], fontStyle: 'normal' },
+    head: [['Oferta promedio / m²', 'Cierre comparable / m²', 'Inventario activo', 'Días en mercado']],
+    body: [[S.ppmMean ? 'US$ ' + Math.round(S.ppmMean).toLocaleString('en-US') : 'N/D', 'N/D', S.inventory + ' unidades' + (S.bldInventory ? ' (' + S.bldInventory + ' en su edificio)' : ''), S.domMedian != null ? S.domMedian + ' días (' + S.domN + '/' + S.domOf + ' con fecha)' : 'N/D']] });
+  y = doc.lastAutoTable.finalY + 18;
+  h2('Rango estimado de valor comercial'); y += 18;
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(24); doc.setTextColor(...RED); doc.text(v ? anaMoney(v.lo) + ' – ' + anaMoney(v.hi).replace('US$ ', '') + (op === 'rent' ? ' /mes' : '') : 'N/D (pocos comparables)', M, y); y += 14;
+  doc.autoTable({ startY: y, margin: { left: M, right: M }, theme: 'plain', styles: { fontSize: 9, cellPadding: 5 }, headStyles: { fillColor: [238, 238, 238], textColor: [90, 90, 90], fontStyle: 'normal' },
+    head: [['Escenario', 'Precio de salida', 'Objetivo / riesgo']],
+    body: [['Venta acelerada', v ? anaMoney(v.fast) : 'N/D', 'Priorizar liquidez y competitividad.'], ['Estratégico', v ? anaMoney(v.strat) : 'N/D', 'Equilibrar valor y probabilidad de venta.'],
+      ['Aspiracional', v ? anaMoney(v.asp) : 'N/D', 'Explorar mayor precio; riesgo de mayor permanencia.'], ['PRECIO DE LANZAMIENTO RECOMENDADO', v ? anaMoney(v.launch) : 'N/D', 'Igual al estratégico; ajustable por atributos y plazo.']],
+    didParseCell: d => { if (d.row.index === 3 && d.section === 'body') { d.cell.styles.fontStyle = 'bold'; d.cell.styles.textColor = RED; } } });
+  y = doc.lastAutoTable.finalY + 14;
+  if (i.price && v) para('Precio actual del cliente: ' + anaMoney(i.price) + ' (' + ((i.price / v.strat - 1) >= 0 ? '+' : '') + Math.round((i.price / v.strat - 1) * 100) + '% vs precio estrategico).', 9.5, BLK);
+  para('Fuentes: ' + F.srcs + '. Fecha de corte: ' + F.date + '. Solo precios de oferta (cierre: N/D). US$/m² con percentiles 20 / 25–75 / 50 / 80 de los ' + (v ? v.n : 0) + ' comparables más cercanos' + (R.scope ? '; criterios ampliados (' + R.scope + ')' : '') + '. Análisis preliminar de uso interno; no constituye un avalúo.', 7.5, [120, 120, 120]);
+
+  doc.addPage(); header();
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(14); doc.setTextColor(...BLK); doc.text('Análisis competitivo', M, y); y += 12;
+  const body = [['SU PROPIEDAD', (i.bld || i.hood) + (i.beds ? ' · ' + i.beds + ' rec.' : ''), i.m2, i.price ? anaMoney(i.price) : 'N/D', i.price ? '$' + Math.round(i.price / i.m2).toLocaleString('en-US') : 'N/D', '', 'Cliente']];
+  rows.forEach(r => body.push([r.tipo, r.name.slice(0, 70), r.m2 || '', r.price ? anaMoney(r.price) : '', r.ppm ? '$' + r.ppm.toLocaleString('en-US') : '', r.dom === 'N/D' ? (r.seen !== '' ? r.seen + '+*' : 'N/D') : r.dom, r.src]));
+  const links = ['', ...rows.map(r => r.link)];
+  doc.autoTable({ startY: y + 4, margin: { left: M, right: M }, styles: { fontSize: 7.5, cellPadding: 3, overflow: 'linebreak' }, headStyles: { fillColor: RED, textColor: 255 },
+    head: [['Estado', 'Comparable', 'm²', op === 'rent' ? 'Alquiler US$' : 'Precio US$', 'US$/m²', 'Días', 'Fuente']],
+    body, columnStyles: { 0: { cellWidth: 62 }, 1: { cellWidth: 190 }, 2: { cellWidth: 32, halign: 'right' }, 3: { cellWidth: 62, halign: 'right' }, 4: { cellWidth: 46, halign: 'right' }, 5: { cellWidth: 30, halign: 'right' } },
+    didParseCell: d => { if (d.section === 'body' && d.row.index === 0) { d.cell.styles.fillColor = [255, 247, 214]; d.cell.styles.fontStyle = 'bold'; } },
+    didDrawCell: d => { if (d.section === 'body' && d.column.index === 1 && links[d.row.index]) doc.link(d.cell.x, d.cell.y, d.cell.width, d.cell.height, { url: links[d.row.index] }); },
+    didDrawPage: () => { const n = doc.internal.getNumberOfPages(); doc.setFontSize(7.5); doc.setTextColor(140); doc.text('THE AGENCY PANAMÁ / CONFIDENCIAL — uso interno', M, doc.internal.pageSize.getHeight() - 22); doc.text('Página ' + n, W - M, doc.internal.pageSize.getHeight() - 22, { align: 'right' }); } });
+  doc.setFontSize(7.5); doc.setTextColor(120);
+  doc.text('* Dias: fecha de publicacion real; "N+*" = dias desde que ReVa vio la propiedad (seguimiento desde 4-jun-2026). Cierre: N/D.', M, doc.lastAutoTable.finalY + 14);
+  doc.save(base + '.pdf');
+}
+
 
 
 // ── INIT ──────────────────────────────────────────────
