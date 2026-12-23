@@ -1259,10 +1259,8 @@ function applyFilters() {
   const sMax = document.getElementById('s-max'); if (sMax) sMax.textContent = sortedPrices.length ? fmt(sortedPrices[sortedPrices.length - 1]) : '—';
   document.getElementById('s-src').textContent   = new Set(filtered.map(l => l.source)).size;
 
-  // Keep existing selections that are still in the filtered set
-  for (const id of [...gridSelected.keys()]) {
-    if (!filtered.find(l => l.id === id)) gridSelected.delete(id);
-  }
+  // Selections now SURVIVE a change of filters/neighbourhood (build one export from several searches);
+  // they are only cleared with CLEAR or when switching sale <-> rent.
   updateGridSelectBar();
   visible = PAGE;
   renderCards();
@@ -1402,7 +1400,14 @@ function updateGridSelectBar() {
   const bar = document.getElementById('gridSelectBar');
   const cnt = document.getElementById('gridSelCount');
   if (bar) bar.classList.toggle('active', n > 0);
-  if (cnt) cnt.textContent = n + (n === 1 ? ' SELECTED' : ' SELECTED');
+  if (cnt) {
+    let outside = 0;
+    if (n && typeof filtered !== 'undefined') {
+      const ids = new Set(filtered.map(l => l.id));
+      for (const id of gridSelected.keys()) if (!ids.has(id)) outside++;
+    }
+    cnt.textContent = n + ' SELECTED' + (outside ? ' (' + outside + ' FROM OTHER SEARCHES)' : '');
+  }
 }
 function clearGridSelection() {
   gridSelected.clear();
